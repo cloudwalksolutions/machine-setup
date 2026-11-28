@@ -156,6 +156,20 @@ var _ = Describe("Pi.Pull", func() {
 		Expect(settings["defaultModel"]).To(Equal("qwen2.5-coder:7b"))
 	})
 
+	It("accepts the comments and trailing commas pi allows in models.json", func() {
+		Expect(os.MkdirAll(agent, 0o755)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(agent, "models.json"), []byte("\xEF\xBB\xBF{\n  // remote\n  \"providers\": {\"other\": {\"baseUrl\": \"http://x/v1\", \"models\": [{\"id\": \"m\"},],},},\n}\n"), 0o644)).To(Succeed())
+		opts.Pi = config.PiConfig{OllamaModels: []string{"qwen2.5-coder:7b"}}
+
+		Expect(components.NewPi(opts).Pull()).To(Succeed())
+
+		var models map[string]any
+		Expect(json.Unmarshal([]byte(read(filepath.Join(agent, "models.json"))), &models)).To(Succeed())
+		providers := models["providers"].(map[string]any)
+		Expect(providers["other"]).To(Equal(map[string]any{"baseUrl": "http://x/v1", "models": []any{map[string]any{"id": "m"}}}))
+		Expect(providers).To(HaveKey("ollama"))
+	})
+
 	It("writes no models.json and pins nothing when no ollama models are configured", func() {
 		Expect(components.NewPi(opts).Pull()).To(Succeed())
 

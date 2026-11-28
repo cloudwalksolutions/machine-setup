@@ -1,11 +1,13 @@
 package components
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"tars/internal/config"
@@ -143,7 +145,7 @@ func (c *Pi) pullModels() error {
 	if len(c.cfg.OllamaModels) == 0 {
 		return nil
 	}
-	models, err := loadSettings(c.p.ModelsLocal)
+	models, err := loadModels(c.p.ModelsLocal)
 	if err != nil && !os.IsNotExist(err) {
 		return err
 	}
@@ -158,6 +160,38 @@ func (c *Pi) pullModels() error {
 	providers["ollama"] = map[string]any{"baseUrl": "http://localhost:11434/v1", "api": "openai-completions", "apiKey": "ollama", "models": ids}
 	models["providers"] = providers
 	return models.save(c.opts.copier(), c.p.ModelsLocal, c.Name(), c.opts.BackupRoot)
+}
+
+var (
+	jsonStringOrLineComment   = regexp.MustCompile(`"(?:\\.|[^"\\])*"|//[^\n]*`)
+	jsonStringOrTrailingComma = regexp.MustCompile(`"(?:\\.|[^"\\])*"|,(\s*[}\]])`)
+)
+
+// loadModels parses models.json as pi does: a BOM, `//` comments and trailing
+// commas are allowed, string literals untouched.
+func loadModels(path string) (settings, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return settings{}, err
+	}
+	text := strings.TrimPrefix(string(b), "\uFEFF")
+	text = jsonStringOrLineComment.ReplaceAllStringFunc(text, func(m string) string {
+		if strings.HasPrefix(m, `"`) {
+			return m
+		}
+		return ""
+	})
+	text = jsonStringOrTrailingComma.ReplaceAllStringFunc(text, func(m string) string {
+		if strings.HasPrefix(m, `"`) {
+			return m
+		}
+		return strings.TrimPrefix(m, ",")
+	})
+	var s settings
+	if err := json.Unmarshal([]byte(text), &s); err != nil {
+		return nil, fmt.Errorf("parsing %s: %w", path, err)
+	}
+	return s, nil
 }
 
 func unionPackages(first, second []string) []any {
