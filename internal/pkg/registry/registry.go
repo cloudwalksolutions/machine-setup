@@ -103,9 +103,10 @@ func (f RegistryFactory) For(goos string) *DevToolRegistry {
 }
 
 // tool is one curated entry: the package name, the blurb the picker shows next to it,
-// and the binary to look for on PATH when it differs from the name.
+// the binary to look for on PATH when it differs from the name, and the tap a cask
+// comes from when it is not Homebrew's own.
 type tool struct {
-	name, description, bin string
+	name, description, bin, tap string
 }
 
 // darwinFormulas is the curated list of brew formulas installed on macOS, most used
@@ -147,6 +148,7 @@ var darwinTappedFormulas = []struct {
 // darwinCasks is the curated list of brew casks installed on macOS.
 var darwinCasks = []tool{
 	{name: "gcloud-cli", description: "Google Cloud SDK and gcloud command", bin: "gcloud"},
+	{name: "shannon-cli", description: "Shannon for developers, from the command line", bin: "shannon", tap: "cloudwalksolutions/tap"},
 }
 
 // postInstallSteps finish a toolchain manager's setup so no manual step is left to the user.
@@ -172,7 +174,7 @@ func (f RegistryFactory) wireDarwin(r *DevToolRegistry) {
 	}
 	for _, t := range darwinCasks {
 		cask := brew.NewCask(t.name, t.description, f.brewRun)
-		cask.Binary, cask.Probe = t.bin, f.probe
+		cask.Binary, cask.Tap, cask.Probe = t.bin, t.tap, f.probe
 		r.Add(cask)
 	}
 }

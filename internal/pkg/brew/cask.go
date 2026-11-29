@@ -12,7 +12,9 @@ type Cask struct {
 	run         Runner
 	// Binary is the executable to look for when brew does not list the cask; defaults to name.
 	Binary string
-	Probe  pkg.PathProbe
+	// Tap is the tap the cask comes from, when it is not in Homebrew's own.
+	Tap   string
+	Probe pkg.PathProbe
 }
 
 // NewCask returns a Cask bound to a runner.
@@ -28,7 +30,11 @@ func (c Cask) Description() string { return c.description }
 
 // Install runs `brew install --cask <name>`.
 func (c Cask) Install(stdout, stderr io.Writer) error {
-	return c.run([]string{"install", "--cask", c.name}, stdout, stderr)
+	name := c.name
+	if c.Tap != "" {
+		name = c.Tap + "/" + c.name
+	}
+	return c.run([]string{"install", "--cask", name}, stdout, stderr)
 }
 
 // Status reports the brew-listed version, else whatever the binary on PATH reports.

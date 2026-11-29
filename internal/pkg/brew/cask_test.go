@@ -31,6 +31,20 @@ var _ = Describe("Cask", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(gotArgs).To(Equal([]string{"install", "--cask", "rustup"}))
 	})
+
+	It("Install takes a cask from its tap by the tap-qualified name, which taps it too", func() {
+		var gotArgs []string
+		spy := func(args []string, _, _ io.Writer) error {
+			gotArgs = args
+			return nil
+		}
+		cask := brew.NewCask("shannon-cli", "", spy)
+		cask.Tap = "cloudwalksolutions/tap"
+
+		Expect(cask.Install(&bytes.Buffer{}, &bytes.Buffer{})).To(Succeed())
+
+		Expect(gotArgs).To(Equal([]string{"install", "--cask", "cloudwalksolutions/tap/shannon-cli"}))
+	})
 })
 
 var _ = Describe("Cask.Status", func() {
