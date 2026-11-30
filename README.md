@@ -29,18 +29,20 @@ dry run finds nothing left to do.*
 ## Install
 
 ```bash
+curl -fsSL https://cloudwalksolutions.dev/tars | sh
+```
+
+The script installs the latest release, checked against its published checksums, into
+`~/.local/bin` (`TARS_INSTALL_DIR` to change it), and offers to add that to your `PATH` if it isn't
+there. Check with `tars --version`.
+
+```bash
 # Homebrew (macOS)
 brew install --cask cloudwalksolutions/tap/tars
-
-# Native installer (Linux servers, or anywhere without brew) — installs to ~/.local/bin
-curl -fsSL https://raw.githubusercontent.com/cloudwalksolutions/machine-setup/main/install.sh | sh
 
 # From source
 git clone https://github.com/cloudwalksolutions/machine-setup.git && cd machine-setup/cli && go build -o tars .
 ```
-
-The installer verifies the release checksum; override the directory with
-`TARS_INSTALL_DIR` and make sure it is on your `PATH`. Check with `tars --version`.
 
 ## Getting started
 
@@ -308,7 +310,7 @@ gets a `CLAUDE.md` that imports it (`@AGENTS.md`), Gemini CLI a `GEMINI.md`
 | `TARS_CONFIG_PATH` | Tool-selection config (default `~/.config/tars/config.yaml`) |
 | `TARS_PROJECTS_PATH` | Project session templates (default `~/.config/tars/projects.yaml`) |
 | `TARS_PROFILES_PATH` | Profiles file (default `~/.config/tars/profiles.yaml`) |
-| `TARS_INSTALL_DIR` | Where `install.sh` puts the binary |
+| `TARS_INSTALL_DIR` | Where the install script puts the binary |
 
 The active profile's env file additionally exports `TARS_PROFILE` and `GITHUB_USER`.
 
