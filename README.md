@@ -317,7 +317,7 @@ The active profile's env file additionally exports `TARS_PROFILE` and `GITHUB_US
 ## Development
 
 The CLI is Go (`cmd/` and `internal/`, module at the repo root), tested with
-Ginkgo/Gomega and strict TDD; see [CLAUDE.md](CLAUDE.md). Targets: `make check` (lint +
+Ginkgo/Gomega and strict TDD; see [AGENTS.md](AGENTS.md). Targets: `make check` (lint +
 build + tests), `make unit`, `make e2e` (Docker: three users, a root-owned read-only
 clone, a no-clone install), `make demos` (re-record the GIFs; `vhs/bin/gh` stands in for
 gh). The binary embeds the dotfile dirs (`nvim/ zsh/ byobu/ vim/ fonts/ terminal/ claude/
