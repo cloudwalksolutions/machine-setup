@@ -63,7 +63,7 @@ managers, PATH lookups). Anything that does sits behind a seam a spec can fake:
   collects them into `components.Plan`s for the review (`tui.Review`), `--diff` and the recap.
   Never write around the copier, or dry-run leaks.
 - **OS override constructors**: `NewFontsForOS`, `NewTerminalForOS` exercise darwin paths on any
-  host; CI's `macos-latest` leg runs them for real.
+  host; CI runs on Linux only, so the real darwin paths are proven on a Mac.
 - **Path/env overrides**: `TARS_REPO`, `TARS_NO_FORM=1` (plain-text reporter, default answers),
   `TARS_CONFIG_PATH`, `TARS_PROJECTS_PATH`, `TARS_PROFILES_PATH`, `TARS_BACKUP_ROOT`,
   `Fonts.LocalOverride`, `Profiles.ConfigPath`, and `UPDATE_GOLDEN=1` (regenerates
@@ -81,7 +81,7 @@ helpers) stay untested by design.
 **Neovim** is tested in Lua: after any change to `nvim/`, run `make test-nvim` without asking.
 
 **CI** (`ci.yml`, on PRs) spells out what green means, as explicit commands: `test`
-(ubuntu + macos: `go vet`, `go build`, `go test -race`), `lint` (golangci-lint, then
+(ubuntu: `go vet`, `go build`, `go test -race`), `lint` (golangci-lint, then
 `go mod tidy -diff`), `coverage`, `e2e-linux` (amd64 + arm64), `nvim`, `goreleaser check`.
 `vhs.yml` records every tape (`demo`, `pull`, `init`, `sessions`, `profiles`) and posts the
 GIFs as a sticky PR comment; on `main` it re-records the README GIFs via PR.
