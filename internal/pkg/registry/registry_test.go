@@ -199,12 +199,25 @@ var _ = Describe("RegistryFactory", func() {
 		}}
 		reg := registry.NewRegistryFactory(brew.Runner(brewMissing), spyKit(), probe).For("darwin")
 
-		for _, name := range []string{"gcloud-cli", "shannon-cli", "neovim", "ripgrep", "python", "terraform", "byobu"} {
+		for _, name := range []string{"gcloud-cli", "shannon-cli", "cllm", "neovim", "ripgrep", "python", "terraform", "byobu"} {
 			_, _, err := byName(reg, name).Status()
 			Expect(err).NotTo(HaveOccurred())
 		}
 
-		Expect(asked).To(Equal([]string{"gcloud", "shannon", "nvim", "rg", "python3", "terraform", "byobu"}))
+		Expect(asked).To(Equal([]string{"gcloud", "shannon", "cllm", "nvim", "rg", "python3", "terraform", "byobu"}))
+	})
+
+	It("on darwin, installs cllm from CloudWalk's tap", func() {
+		var installed []string
+		brewSpy := func(args []string, _, _ io.Writer) error {
+			installed = args
+			return nil
+		}
+		reg := registry.NewRegistryFactory(brew.Runner(brewSpy), spyKit(), pkg.PathProbe{}).For("darwin")
+
+		Expect(byName(reg, "cllm").Install(io.Discard, io.Discard)).To(Succeed())
+
+		Expect(installed).To(Equal([]string{"install", "--cask", "cloudwalksolutions/tap/cllm"}))
 	})
 
 	It("on darwin, installs shannon from CloudWalk's tap", func() {
