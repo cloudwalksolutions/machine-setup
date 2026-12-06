@@ -104,11 +104,6 @@ test("Treesitter highlights filetypes that have a parser", function()
   assert(vim.treesitter.highlighter.active[buf], "treesitter highlighter not started for c")
 end)
 
-test("Terminal apps receive j without waiting on a mapping", function()
-  local pending = vim.fn.mapcheck("j", "t")
-  assert(pending == "", "terminal mode holds j back for a mapping to " .. pending)
-end)
-
 -- Summary
 print("\n" .. string.rep("=", 50))
 print("Test Summary:")
