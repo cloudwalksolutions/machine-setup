@@ -50,8 +50,7 @@ type Step interface {
 
 Every external effect goes through an injected `Runner` (`defaults`, `hidutil`,
 `killall`, `activateSettings`), so unit specs drive a fake and assert the exact
-argv; the real runner is exercised manually and on the `macos-latest` CI leg
-(unit only, no writes).
+argv; the real runner is exercised manually.
 
 ## Tweaks in v1
 
@@ -124,8 +123,8 @@ No new dotfile dir and nothing to embed.
 
 ## Verification
 
-- `go test ./...`, lint, coverage ≥ 76 as usual; the `macos-latest` CI leg compiles
-  and runs the darwin paths against the fake runner.
+- `go test ./...`, lint, coverage ≥ 76 as usual; the darwin paths run against the
+  fake runner on any host.
 - Manual, on this Mac: `tars macos` → select `mission-control-arrows` only →
   `defaults read com.apple.symbolichotkeys` shows 34/35 disabled and a snapshot
   exists → `tars pull` twice adds no snapshot → `tars macos revert

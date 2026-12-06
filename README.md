@@ -322,8 +322,8 @@ build + tests), `make unit`, `make e2e` (Docker: three users, a root-owned read-
 clone, a no-clone install), `make demos` (re-record the GIFs; `vhs/bin/gh` stands in for
 gh). The binary embeds the dotfile dirs (`nvim/ zsh/ byobu/ vim/ fonts/ terminal/ claude/
 pi/ agents/`) straight from the repo, so an edit ships on the next build with no sync
-step. Every PR runs the race-enabled unit suite on Ubuntu and
-macOS, golangci-lint with gofmt, a `go mod tidy` check, the coverage gate, the Docker
+step. Every PR runs the race-enabled unit suite on Ubuntu,
+golangci-lint with gofmt, a `go mod tidy` check, the coverage gate, the Docker
 e2e on amd64 and arm64, the Neovim smoke tests, and `goreleaser check`. Every merge to
 `main` then releases a new patch version: [docs/releasing.md](docs/releasing.md).
 
