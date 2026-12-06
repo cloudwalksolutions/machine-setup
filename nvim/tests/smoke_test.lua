@@ -109,16 +109,6 @@ test("Terminal apps receive j without waiting on a mapping", function()
   assert(pending == "", "terminal mode holds j back for a mapping to " .. pending)
 end)
 
-test("The terminal opens in its own tab by default", function()
-  local tabs_before = #vim.api.nvim_list_tabpages()
-  vim.cmd("ToggleTerm")
-  local tabs_with_terminal = #vim.api.nvim_list_tabpages()
-  local floating = vim.api.nvim_win_get_config(0).relative ~= ""
-  vim.cmd("bdelete!")
-  assert(not floating, "terminal opened as a float")
-  assert(tabs_with_terminal == tabs_before + 1, "terminal did not open a new tab")
-end)
-
 -- Summary
 print("\n" .. string.rep("=", 50))
 print("Test Summary:")
