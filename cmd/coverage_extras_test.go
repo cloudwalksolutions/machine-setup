@@ -123,17 +123,33 @@ var _ = Describe("FileProjectCatalog", func() {
 		}))
 	})
 
+	It("lists the projects declared in the file that are no repo, rooted at projects_dir", func() {
+		root := GinkgoT().TempDir()
+		Expect(os.MkdirAll(filepath.Join(root, "api", ".git"), 0o755)).To(Succeed())
+		profilesPath := filepath.Join(GinkgoT().TempDir(), "profiles.yaml")
+		Expect(os.WriteFile(profilesPath, []byte("projects_dir: "+root+"\n"), 0o644)).To(Succeed())
+		GinkgoT().Setenv("TARS_PROFILES_PATH", profilesPath)
+		path := filepath.Join(GinkgoT().TempDir(), "projects.yaml")
+		GinkgoT().Setenv("TARS_PROJECTS_PATH", path)
+		Expect(os.WriteFile(path, []byte("projects:\n  api: {windows: [{name: code}]}\n  work: {windows: [{name: API, dir: api}]}\n"), 0o644)).To(Succeed())
+
+		Expect(cmd.NewSessions(&bytes.Buffer{}).Catalog.Projects()).To(Equal([]projects.Project{
+			{Name: "api", Dir: filepath.Join(root, "api")},
+			{Name: "work", Dir: root, Declared: true},
+		}))
+	})
+
 	It("seeds, reports, saves and loads the projects file at TARS_PROJECTS_PATH", func() {
 		path := filepath.Join(GinkgoT().TempDir(), "projects.yaml")
 		GinkgoT().Setenv("TARS_PROJECTS_PATH", path)
 		catalog := cmd.NewSessions(&bytes.Buffer{}).Catalog
-		saved := projects.File{Projects: map[string]projects.Template{"api": {Windows: []sessions.Window{{Name: "code"}}}}}
+		api := projects.Template{Windows: []sessions.Window{{Name: "code"}}}
 
 		Expect(catalog.Path()).To(Equal(path))
 		Expect(catalog.Seed()).To(Succeed())
 		Expect(catalog.Templates()).To(Equal(projects.File{}))
-		Expect(catalog.SaveTemplates(saved)).To(Succeed())
-		Expect(catalog.Templates()).To(Equal(saved))
+		Expect(catalog.SaveTemplate("api", api)).To(Succeed())
+		Expect(catalog.Templates()).To(Equal(projects.File{Projects: projects.Entries{{Name: "api", Template: api}}}))
 	})
 
 	It("falls back to the default projects_dir without a profiles file", func() {

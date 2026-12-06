@@ -11,10 +11,12 @@ import (
 	"tars/internal/sessions"
 )
 
-// Project is a git repo under projects_dir; Name doubles as its byobu session name.
+// Project is a git repo under projects_dir, or one declared in the projects file and
+// rooted at projects_dir; Name doubles as its byobu session name.
 type Project struct {
-	Name string
-	Dir  string
+	Name     string
+	Dir      string
+	Declared bool
 }
 
 // Discover lists the git repos at root/<repo> and root/<group>/<repo>.

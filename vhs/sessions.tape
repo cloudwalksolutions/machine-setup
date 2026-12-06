@@ -17,17 +17,17 @@ Set WindowBar Colorful
 Env HOME "/tmp/tars-demo"
 
 Hide
-Type "rm -rf /tmp/tars-demo && mkdir -p /tmp/tars-demo/Desktop/projects/api/.git /tmp/tars-demo/Desktop/projects/api/frontend /tmp/tars-demo/Desktop/projects/infra/.git /tmp/tars-demo/.config/tars && cd /tmp/tars-demo && printf 'projects:\n  api:\n    windows:\n      - {name: shell, command: ls}\n      - {name: web, dir: frontend, command: pwd}\n' > /tmp/tars-demo/.config/tars/projects.yaml && tars pull >/dev/null && clear"
+Type "rm -rf /tmp/tars-demo && mkdir -p /tmp/tars-demo/Desktop/projects/api/.git /tmp/tars-demo/Desktop/projects/api/frontend /tmp/tars-demo/Desktop/projects/infra/.git /tmp/tars-demo/.config/tars && cd /tmp/tars-demo && printf 'projects:\n  api:\n    windows:\n      - {name: shell, command: ls}\n      - {name: web, dir: frontend, command: pwd}\n  work:\n    windows:\n      - {name: API, dir: api, command: ls}\n      - {name: INFRA, dir: infra}\n' > /tmp/tars-demo/.config/tars/projects.yaml && tars pull >/dev/null && clear"
 Enter
 Show
 
-# every git repo under projects_dir is a project
+# every git repo under projects_dir is a project, and so is one declared in projects.yaml
 Type "tars s p"
 Enter
 Sleep 2.5s
 
-# start api's session from its template (attaches if it is already running)
-Type "tars s o api"
+# start every project in the file that is not running, then attach to the first
+Type "tars s up"
 Enter
 Sleep 2.5s
 

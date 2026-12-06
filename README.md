@@ -77,7 +77,7 @@ git clone https://github.com/cloudwalksolutions/machine-setup.git && cd machine-
 | `tars init` | `i` | Full bootstrap: pick tools (installed ones show their version and start unchecked), install them, install oh-my-zsh + Powerlevel10k, apply all configs, then run the agent setups you pick |
 | `tars pull` | | Apply configs only: no installs, no network. Opens a colored review of every change first (`-y` skips it); `--diff` / `--dry-run` preview |
 | `tars push` | | Capture local config edits back into a repo clone |
-| `tars sessions` | `s`, `by` | Manage live byobu sessions; start one per project from its template (`-i` for a full-screen manager) |
+| `tars sessions` | `s`, `by` | Manage live byobu sessions; start one per project, discovered or declared, from its template; `up` starts them all (`-i` for a full-screen manager) |
 | `tars profiles` | `p` | Switch git, GitHub and SSH identity per project dir |
 | `tars init agents` | `i a` | Pick which shared rules every coding agent renders (`CLAUDE.md`, `AGENTS.md`) |
 | `tars init claude` | `i c` | Pick and apply Claude Code pieces: hooks, settings |
@@ -112,23 +112,29 @@ Never overwritten, seeded once when absent: `~/.zshrc_secret`, `~/.zprofile_loca
 
 ## Sessions
 
-`tars sessions` works on the byobu sessions that are actually running. Every git repo
-under `projects_dir` (from `profiles.yaml`, default `~/Desktop/projects`), at
-`<projects_dir>/<repo>` or `<projects_dir>/<group>/<repo>`, is a project. Opening a
-project starts a session named after the repo, or attaches if one is already running.
-Repos that share a name become `<group>-<repo>`.
+`tars sessions` works on the byobu sessions that are actually running. A project is a
+git repo under `projects_dir` (from `profiles.yaml`, default `~/Desktop/projects`), at
+`<projects_dir>/<repo>` or `<projects_dir>/<group>/<repo>`, or one you add to
+`projects.yaml` yourself. Opening a project starts a session named after it, or attaches
+if one is already running. Repos that share a name become `<group>-<repo>`.
 
-A project's template describes what a new session looks like. Without one, a session
-opens a single window at the repo root. `tars s e` seeds the file and opens it:
+A project's entry describes what a new session looks like: its windows, each with a dir
+relative to the repo, or to `projects_dir` for a project that is no repo. A repo without
+an entry opens a single window at its root. `tars s e` seeds the file and opens it;
+`tars s up` starts every project in it that is not running, then attaches to the first:
 
 ```yaml
 # ~/.config/tars/projects.yaml
 projects:
-  api:
-    windows:                              # no '.' or ':' in window names
-      - {name: code, command: nvim}       # dir is relative to the repo
+  api:                                    # a repo: dirs are relative to it
+    windows:                              # no '.' or ':' in names
+      - {name: code, command: nvim}
       - {name: server, command: make dev}
       - {name: web, dir: frontend}
+  work:                                   # no repo: dirs are relative to projects_dir
+    windows:
+      - {name: API, dir: api, command: nvim}
+      - {name: INFRA, dir: infra}
 ```
 
 ![tars sessions demo](vhs/sessions.gif)
@@ -138,6 +144,7 @@ projects:
 | `tars s` | picker over running sessions and projects not yet running |
 | `tars s -i` | full-screen manager: `enter` open, `x` kill, `r` rename, `t` edit template, `/` filter |
 | `tars s o [name]` | attach to a session or start a project's (default: the project you're in) |
+| `tars s up` | start every project in `projects.yaml` that is not running, then attach to the first |
 | `tars s l` | running sessions, `*` marks the attached one, plus their project |
 | `tars s p` | projects, `●` marks running ones, and whether each has a template |
 | `tars s k <name>` / `tars s r <old> <new>` | kill / rename a running session |

@@ -63,7 +63,22 @@ var _ = Describe("File.Template", func() {
 	It("is the configured template, even with a single window", func() {
 		t := projects.Template{Windows: []sessions.Window{{Name: "code", Command: "nvim"}}}
 
-		Expect(projects.File{Projects: map[string]projects.Template{"api": t}}.Template(projects.Project{Name: "api"})).To(Equal(t))
+		Expect(projects.File{Projects: projects.Entries{{Name: "api", Template: t}}}.Template(projects.Project{Name: "api"})).To(Equal(t))
+	})
+})
+
+var _ = Describe("File.Declared", func() {
+	It("adds the file's projects that are no repo, rooted at projects_dir, after the discovered ones", func() {
+		f := projects.File{Projects: projects.Entries{
+			{Name: "work", Template: projects.Template{Windows: []sessions.Window{{Name: "API", Dir: "api"}}}},
+			{Name: "api", Template: projects.Template{Windows: []sessions.Window{{Name: "code"}}}},
+		}}
+		found := []projects.Project{{Name: "api", Dir: "/p/api"}}
+
+		Expect(f.Declared(found, "/p")).To(Equal([]projects.Project{
+			{Name: "api", Dir: "/p/api"},
+			{Name: "work", Dir: "/p", Declared: true},
+		}))
 	})
 })
 
@@ -75,10 +90,10 @@ var _ = Describe("Windows", func() {
 	})
 
 	It("resolves a configured template's dirs against the project", func() {
-		f := projects.File{Projects: map[string]projects.Template{"api": {Windows: []sessions.Window{
+		f := projects.File{Projects: projects.Entries{{Name: "api", Template: projects.Template{Windows: []sessions.Window{
 			{Name: "code", Command: "nvim"},
 			{Name: "web", Dir: "frontend", Command: "make dev"},
-		}}}}
+		}}}}}
 
 		Expect(f.Windows(api)).To(Equal([]sessions.Window{
 			{Name: "code", Dir: "/p/api", Command: "nvim"},
