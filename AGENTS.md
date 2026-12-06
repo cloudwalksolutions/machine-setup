@@ -6,8 +6,10 @@ Guidance for coding agents working in this repository. `CLAUDE.md` imports this 
 
 `tars` (Go, `cmd/` + `internal/`) provisions macOS (primary) and Linux dev machines, incl.
 shared bastions: dev tools, dotfiles (Neovim, Zsh, Byobu, Vim), fonts, terminal settings,
-coding-agent config, and live byobu sessions, one per project under `projects_dir`. Verbs:
-`init` (subcommands `agents`, `claude`, `pi`, `project`), `pull`, `push`, `sessions`, `profiles`.
+coding-agent config, and live byobu sessions, one per project: a git repo under
+`projects_dir`, or an entry in `~/.config/tars/projects.yaml` whose window dirs are relative
+to `projects_dir` (`tars s up` starts every entry not running). Verbs: `init` (subcommands
+`agents`, `claude`, `pi`, `project`), `pull`, `push`, `sessions`, `profiles`.
 
 ## Core Philosophy
 
