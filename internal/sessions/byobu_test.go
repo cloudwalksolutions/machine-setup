@@ -30,17 +30,19 @@ var _ = Describe("Launcher against real byobu", func() {
 		l = sessions.Launcher{Run: sessions.DefaultRunner(), Output: sessions.DefaultOutput(), LookupEnv: os.LookupEnv}
 	})
 
+	const untilByobuJanitorSessionExits = "5s"
+
 	It("lists no sessions on a machine where tmux has never run", func() {
-		Expect(l.List()).To(BeEmpty())
+		Eventually(l.List, untilByobuJanitorSessionExits).Should(BeEmpty())
 	})
 
-	It("creates a session from its windows, lists it, then kills it", func() {
+	It("creates a session from its windows, lists it once byobu's janitor session has gone, then kills it", func() {
 		dir := GinkgoT().TempDir()
 
 		Expect(l.Ensure("api", []sessions.Window{{Name: "code", Dir: dir}, {Name: "web", Dir: dir}})).To(Succeed())
-		Expect(l.List()).To(Equal([]sessions.Live{{Name: "api", Windows: 2}}))
+		Eventually(l.List, untilByobuJanitorSessionExits).Should(Equal([]sessions.Live{{Name: "api", Windows: 2}}))
 
 		Expect(l.Kill("api")).To(Succeed())
-		Expect(l.List()).To(BeEmpty())
+		Eventually(l.List, untilByobuJanitorSessionExits).Should(BeEmpty())
 	})
 })
