@@ -142,7 +142,7 @@ Both are registered in which-key for discoverability. Press the prefix key to se
 - `<C-f>` - Find files (Telescope)
 - `<C-Space>` - Live grep (Telescope)
 - `<C-b>` - Buffer picker (Telescope)
-- `jk` - Enter normal mode from insert/terminal
+- `jk` - Enter normal mode from insert
 - `<C-h>/<C-l>` - Move between windows
 - `<C-j>` - Exit terminal mode
 
