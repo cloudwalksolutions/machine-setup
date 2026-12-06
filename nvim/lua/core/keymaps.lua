@@ -4,7 +4,7 @@ map({ "n", "v", "x" }, ":", "<cmd>FineCmdline<CR>", opts("open command line prom
 map({ "n", "v", "x" }, ";", "<cmd>FineCmdline<CR>", opts("open command line prompt"))
 
 -- JK to enter Normal mode
-map({"i", "t"}, "jk", "<Esc>", opts("Enter command mode"))
+map("i", "jk", "<Esc>", opts("Enter command mode"))
 
 -- <C-j> to enter Normal mode in terminal
 nmap('t', '<C-j>', [[<C-\><C-n>]], opts("Switch to Normal Mode"))
