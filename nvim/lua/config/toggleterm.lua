@@ -8,7 +8,7 @@ require("toggleterm").setup({
   insert_mappings = true,
   persist_size = true,
   persist_mode = true, -- Remember previous terminal mode
-  direction = 'float',
+  direction = 'tab',
   close_on_exit = true, -- Close terminal window on process exit
   shell = vim.o.shell,  -- Use the system's default shell
   float_opts = {
