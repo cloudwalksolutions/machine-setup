@@ -3,7 +3,10 @@ package projects
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
+
+	"gopkg.in/yaml.v3"
 
 	"tars/internal/sessions"
 )
@@ -13,9 +16,47 @@ type Template struct {
 	Windows []sessions.Window `yaml:"windows"`
 }
 
-// File is the parsed projects config: templates keyed by project name.
+// Entry is one project in the file: its name and the windows of a new session.
+type Entry struct {
+	Name string
+	Template
+}
+
+// Entries are the file's projects in file order; the YAML is a mapping keyed by name.
+type Entries []Entry
+
+// UnmarshalYAML reads the `name: template` mapping, keeping the file's order.
+func (e *Entries) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind != yaml.MappingNode {
+		return fmt.Errorf("line %d: projects must be a mapping of name to windows", n.Line)
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		key := n.Content[i]
+		if strings.ContainsAny(key.Value, ".:") {
+			return fmt.Errorf("line %d: project %q: '.' and ':' are not allowed", key.Line, key.Value)
+		}
+		var t Template
+		if err := n.Content[i+1].Decode(&t); err != nil {
+			return err
+		}
+		*e = append(*e, Entry{Name: key.Value, Template: t})
+	}
+	return nil
+}
+
+// Find returns the template named name, if the file has one.
+func (e Entries) Find(name string) (Template, bool) {
+	for _, entry := range e {
+		if entry.Name == name {
+			return entry.Template, true
+		}
+	}
+	return Template{}, false
+}
+
+// File is the parsed projects config.
 type File struct {
-	Projects map[string]Template `yaml:"projects"`
+	Projects Entries `yaml:"projects"`
 }
 
 // String writes one `name | dir | command` window per line, as ParseTemplate reads them.
@@ -49,9 +90,20 @@ func ParseTemplate(text string) (Template, error) {
 	return t, nil
 }
 
+// Declared appends to found every project in the file that is no discovered repo, rooted at projectsDir.
+func (f File) Declared(found []Project, projectsDir string) []Project {
+	all := slices.Clone(found)
+	for _, e := range f.Projects {
+		if !slices.ContainsFunc(found, func(p Project) bool { return p.Name == e.Name }) {
+			all = append(all, Project{Name: e.Name, Dir: projectsDir, Declared: true})
+		}
+	}
+	return all
+}
+
 // Template is p's configured template, or one window at its root.
 func (f File) Template(p Project) Template {
-	if t := f.Projects[p.Name]; len(t.Windows) > 0 {
+	if t, ok := f.Projects.Find(p.Name); ok && len(t.Windows) > 0 {
 		return t
 	}
 	return Template{Windows: []sessions.Window{{Name: sessions.WindowName(p.Dir)}}}

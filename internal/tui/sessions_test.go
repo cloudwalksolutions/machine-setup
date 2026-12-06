@@ -172,10 +172,10 @@ var _ = Describe("Sessions under a real program", func() {
 		Expect(mgr.log).To(BeEmpty())
 	})
 
-	It("edits the selected project's template and saves it", func() {
+	It("edits the selected project's template, with dirs relative to its dir, and saves it", func() {
 		waitFor("3 windows")
 		tm.Send(tea.KeyPressMsg{Code: 't', Text: "t"})
-		waitFor("template for api")
+		waitFor("relative to /p/api")
 		for _, r := range "logs | log" {
 			tm.Send(tea.KeyPressMsg{Code: r, Text: string(r)})
 		}

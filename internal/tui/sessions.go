@@ -158,7 +158,7 @@ func (s Sessions) act(msg tea.KeyPressMsg, row Row) (tea.Model, tea.Cmd) {
 			s.status = err.Error()
 			return s, nil
 		}
-		f, template := forms.TemplateForm(row.Name, current)
+		f, template := forms.TemplateForm(row.Name, current, row.Dir)
 		return s.ask(f, func() error { return s.manager.SaveTemplate(row.Name, template()) })
 	}
 	return s, nil

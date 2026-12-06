@@ -52,7 +52,7 @@ var _ = Describe("session form builders", func() {
 	It("TemplateForm starts from the project's current template", func() {
 		t := projects.Template{Windows: []sessions.Window{{Name: "code", Command: "nvim"}}}
 
-		_, collect := forms.TemplateForm("api", t)
+		_, collect := forms.TemplateForm("api", t, "/p/api")
 
 		Expect(collect()).To(Equal(t))
 	})

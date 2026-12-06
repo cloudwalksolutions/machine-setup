@@ -8,13 +8,14 @@ import (
 	"tars/internal/projects"
 )
 
-// TemplateForm edits what a new session for project looks like, one `name | dir | command` window per line.
-func TemplateForm(project string, t projects.Template) (*huh.Form, func() projects.Template) {
+// TemplateForm edits what a new session for project looks like, one `name | dir | command`
+// window per line, with dirs relative to the project's dir.
+func TemplateForm(project string, t projects.Template, dir string) (*huh.Form, func() projects.Template) {
 	text := t.String()
 	f := huh.NewForm(huh.NewGroup(
 		huh.NewText().
 			Title("Session template for " + project).
-			Description("One window per line: name | dir (relative to the project) | command").
+			Description("One window per line: name | dir (relative to " + dir + ") | command").
 			Validate(func(s string) error {
 				_, err := projects.ParseTemplate(s)
 				return err

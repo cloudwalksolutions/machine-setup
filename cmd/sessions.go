@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -24,6 +23,7 @@ type LiveSessions interface {
 	List() ([]sessions.Live, error)
 	Attach(name string) error
 	Open(name string, windows []sessions.Window) error
+	Ensure(name string, windows []sessions.Window) error
 	Kill(name string) error
 	Rename(old, name string) error
 }
@@ -34,7 +34,7 @@ type ProjectCatalog interface {
 	Templates() (projects.File, error)
 	Path() string
 	Seed() error
-	SaveTemplates(projects.File) error
+	SaveTemplate(name string, t projects.Template) error
 }
 
 // SessionPicker asks the user to choose one of the offered options.
@@ -150,16 +150,7 @@ func (m sessionsManager) Template(project string) (projects.Template, error) {
 }
 
 func (m sessionsManager) SaveTemplate(project string, t projects.Template) error {
-	templates, err := m.s.Catalog.Templates()
-	if err != nil {
-		return err
-	}
-	saved := maps.Clone(templates.Projects)
-	if saved == nil {
-		saved = map[string]projects.Template{}
-	}
-	saved[project] = t
-	return m.s.Catalog.SaveTemplates(projects.File{Projects: saved})
+	return m.s.Catalog.SaveTemplate(project, t)
 }
 
 // List prints the running sessions, marking the attached one with '*' and naming their project.
@@ -215,7 +206,7 @@ func (s *Sessions) Projects() error {
 		if running[p.Name] {
 			marker = "●"
 		}
-		if _, ok := templates.Projects[p.Name]; ok {
+		if _, ok := templates.Projects.Find(p.Name); ok {
 			template = "template"
 		}
 		fmt.Fprintf(w, "%s %s\t%s\t%s\n", marker, p.Name, p.Dir, template)
@@ -277,6 +268,62 @@ func (s *Sessions) Open(target string) error {
 		target, strings.Join(running, ", "), strings.Join(names, ", "))
 }
 
+// Up starts every project in the file that is not running, in file order, then attaches to the first.
+func (s *Sessions) Up() error {
+	live, err := s.Live.List()
+	if err != nil {
+		return err
+	}
+	found, err := s.Catalog.Projects()
+	if err != nil {
+		return err
+	}
+	templates, err := s.Catalog.Templates()
+	if err != nil {
+		return err
+	}
+	if len(templates.Projects) == 0 {
+		return fmt.Errorf("no projects in %s yet: add them with `tars s e`", s.Catalog.Path())
+	}
+	running := map[string]bool{}
+	for _, l := range live {
+		running[l.Name] = true
+	}
+	byName := map[string]projects.Project{}
+	for _, p := range found {
+		byName[p.Name] = p
+	}
+	w := tabwriter.NewWriter(s.Stdout, 0, 0, 2, ' ', 0)
+	first := ""
+	var failed []string
+	for _, e := range templates.Projects {
+		state, ok := "running", true
+		if !running[e.Name] {
+			state = "started"
+			if err := s.Live.Ensure(e.Name, templates.Windows(byName[e.Name])); err != nil {
+				state, ok = "failed: "+err.Error(), false
+				failed = append(failed, e.Name)
+			}
+		}
+		if ok && first == "" {
+			first = e.Name
+		}
+		fmt.Fprintf(w, "%s\t%s\n", e.Name, state)
+	}
+	if err := w.Flush(); err != nil {
+		return err
+	}
+	if first != "" {
+		if err := s.Live.Attach(first); err != nil {
+			return err
+		}
+	}
+	if len(failed) > 0 {
+		return fmt.Errorf("could not start: %s", strings.Join(failed, ", "))
+	}
+	return nil
+}
+
 func (s *Sessions) projectHere() (string, error) {
 	cwd, err := s.Getwd()
 	if err != nil {
@@ -287,6 +334,9 @@ func (s *Sessions) projectHere() (string, error) {
 		return "", err
 	}
 	for _, p := range found {
+		if p.Declared { // rooted at projects_dir, which holds every repo
+			continue
+		}
 		if rel, err := filepath.Rel(p.Dir, cwd); err == nil && !strings.HasPrefix(rel, "..") {
 			return p.Name, nil
 		}
@@ -301,16 +351,32 @@ type FileProjectCatalog struct {
 	Home         string
 }
 
-// Projects discovers the git repos under projects_dir.
+// Projects lists the git repos under projects_dir, then the file's projects that are no repo.
 func (c FileProjectCatalog) Projects() ([]projects.Project, error) {
-	f, err := profiles.Load(c.ProfilesPath, c.Home)
-	if errors.Is(err, os.ErrNotExist) {
-		return projects.Discover(profiles.DefaultProjectsDir(c.Home))
-	}
+	root, err := c.projectsDir()
 	if err != nil {
 		return nil, err
 	}
-	return projects.Discover(f.ProjectsDir)
+	found, err := projects.Discover(root)
+	if err != nil {
+		return nil, err
+	}
+	templates, err := c.Templates()
+	if err != nil {
+		return nil, err
+	}
+	return templates.Declared(found, root), nil
+}
+
+func (c FileProjectCatalog) projectsDir() (string, error) {
+	f, err := profiles.Load(c.ProfilesPath, c.Home)
+	if errors.Is(err, os.ErrNotExist) {
+		return profiles.DefaultProjectsDir(c.Home), nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return f.ProjectsDir, nil
 }
 
 // Templates loads the projects file.
@@ -322,8 +388,10 @@ func (c FileProjectCatalog) Path() string { return c.File }
 // Seed writes the example projects file if none exists.
 func (c FileProjectCatalog) Seed() error { return projects.Seed(c.File) }
 
-// SaveTemplates writes the projects file.
-func (c FileProjectCatalog) SaveTemplates(f projects.File) error { return projects.Save(c.File, f) }
+// SaveTemplate sets one project's windows in the projects file.
+func (c FileProjectCatalog) SaveTemplate(name string, t projects.Template) error {
+	return projects.SaveTemplate(c.File, name, t)
+}
 
 // FormsSessionPicker adapts the huh single-select to SessionPicker.
 type FormsSessionPicker struct{}
@@ -374,10 +442,13 @@ var sessionsCmd = &cobra.Command{
 	Use:     "sessions",
 	Aliases: []string{"s", "by"},
 	Short:   "Manage live byobu sessions and start them from project templates (aliases: s, by)",
-	Long: `Every git repo under projects_dir (profiles.yaml, default ~/Desktop/projects)
-is a project; opening one starts a byobu session named after it, laid out by its
-template in ~/.config/tars/projects.yaml (default: one window at the repo root).
-Opening is idempotent: a running session is attached, never duplicated.
+	Long: `A project is a git repo under projects_dir (profiles.yaml, default
+~/Desktop/projects), or one you add to ~/.config/tars/projects.yaml. Opening one
+starts a byobu session named after it, laid out by its windows in that file
+(default: one window at the repo root); dirs are relative to the repo, or to
+projects_dir for a project that is no repo. Opening is idempotent: a running
+session is attached, never duplicated. "up" starts every project in the file
+that is not running, then attaches to the first.
 Run bare for a picker over running sessions and projects, or with -i for a
 manager that opens, kills and renames sessions and edits project templates.`,
 	RunE: sessionsRunE(func(s *Sessions, _ []string) error {
@@ -400,6 +471,14 @@ var sessionsOpenCmd = &cobra.Command{
 	}),
 }
 
+var sessionsUpCmd = &cobra.Command{
+	Use:     "up",
+	Aliases: []string{"u"},
+	Short:   "Start every project in projects.yaml that is not running, then attach to the first (alias: u)",
+	Args:    cobra.NoArgs,
+	RunE:    sessionsRunE(func(s *Sessions, _ []string) error { return s.Up() }),
+}
+
 var sessionsListCmd = &cobra.Command{
 	Use:     "list",
 	Aliases: []string{"l", "ls"},
@@ -411,7 +490,7 @@ var sessionsListCmd = &cobra.Command{
 var sessionsProjectsCmd = &cobra.Command{
 	Use:     "projects",
 	Aliases: []string{"p"},
-	Short:   "List the projects under projects_dir, which are running, and their templates (alias: p)",
+	Short:   "List the projects, discovered under projects_dir or declared in projects.yaml, which are running, and their templates (alias: p)",
 	Args:    cobra.NoArgs,
 	RunE:    sessionsRunE(func(s *Sessions, _ []string) error { return s.Projects() }),
 }
@@ -446,7 +525,7 @@ func init() {
 	sessionsCmd.Flags().BoolVarP(&sessionsInteractive, "interactive", "i", false,
 		"manage sessions and project templates in a full-screen list")
 	for _, c := range []*cobra.Command{
-		sessionsOpenCmd, sessionsListCmd, sessionsProjectsCmd, sessionsKillCmd, sessionsRenameCmd, sessionsEditCmd,
+		sessionsOpenCmd, sessionsUpCmd, sessionsListCmd, sessionsProjectsCmd, sessionsKillCmd, sessionsRenameCmd, sessionsEditCmd,
 	} {
 		c.SilenceUsage = true
 		sessionsCmd.AddCommand(c)

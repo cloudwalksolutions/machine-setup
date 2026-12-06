@@ -17,6 +17,16 @@ import (
 type spyLive struct {
 	live []sessions.Live
 	log  []string
+	fail map[string]error
+}
+
+func (l *spyLive) Ensure(name string, windows []sessions.Window) error {
+	var parts []string
+	for _, w := range windows {
+		parts = append(parts, w.Name+"@"+w.Dir)
+	}
+	l.log = append(l.log, "ensure:"+name+":"+strings.Join(parts, ","))
+	return l.fail[name]
 }
 
 func (l *spyLive) List() ([]sessions.Live, error) { return l.live, nil }
@@ -50,8 +60,8 @@ type spyCatalog struct {
 func (c *spyCatalog) Projects() ([]projects.Project, error) { return c.projects, nil }
 func (c *spyCatalog) Templates() (projects.File, error)     { return c.templates, nil }
 func (c *spyCatalog) Path() string                          { return "/cfg/projects.yaml" }
-func (c *spyCatalog) SaveTemplates(f projects.File) error {
-	c.templates = f
+func (c *spyCatalog) SaveTemplate(name string, t projects.Template) error {
+	c.templates.Projects = append(c.templates.Projects, projects.Entry{Name: name, Template: t})
 	return nil
 }
 func (c *spyCatalog) Seed() error {
@@ -81,10 +91,11 @@ func newSessionsFixture() *sessionsFixture {
 	f := &sessionsFixture{
 		live: &spyLive{live: []sessions.Live{{Name: "scratch", Windows: 1}}},
 		catalog: &spyCatalog{
-			projects: []projects.Project{{Name: "api", Dir: "/p/api"}, {Name: "infra", Dir: "/p/infra"}},
-			templates: projects.File{Projects: map[string]projects.Template{"api": {Windows: []sessions.Window{
-				{Name: "code"}, {Name: "web", Dir: "frontend"},
-			}}}},
+			projects: []projects.Project{{Name: "api", Dir: "/p/api"}, {Name: "infra", Dir: "/p/infra"}, {Name: "work", Dir: "/p", Declared: true}},
+			templates: projects.File{Projects: projects.Entries{
+				{Name: "api", Template: projects.Template{Windows: []sessions.Window{{Name: "code"}, {Name: "web", Dir: "frontend"}}}},
+				{Name: "work", Template: projects.Template{Windows: []sessions.Window{{Name: "API", Dir: "api", Command: "nvim"}, {Name: "INFRA", Dir: "infra"}}}},
+			}},
 		},
 		stdout: &bytes.Buffer{},
 	}
@@ -117,6 +128,7 @@ var _ = Describe("Sessions.Projects", func() {
 		Expect(strings.Split(f.stdout.String(), "\n")).To(HaveExactElements(
 			MatchRegexp(`^  api\s+/p/api\s+template$`),
 			MatchRegexp(`^● infra\s+/p/infra\s+default$`),
+			MatchRegexp(`^  work\s+/p\s+template$`),
 			"",
 		))
 	})
@@ -167,7 +179,7 @@ var _ = Describe("Sessions.PickAndOpen", func() {
 
 		Expect(f.s.PickAndOpen()).To(Succeed())
 
-		Expect(picker.options).To(Equal([]string{"scratch", "infra", "api (new)"}))
+		Expect(picker.options).To(Equal([]string{"scratch", "infra", "api (new)", "work (new)"}))
 		Expect(f.live.log).To(Equal([]string{"open:api:code@/p/api,web@/p/api/frontend"}))
 	})
 
@@ -201,6 +213,7 @@ var _ = Describe("Sessions.Interactive", func() {
 			{Name: "api", Live: true, Windows: 2, Attached: true, Dir: "/p/api"},
 			{Name: "scratch", Live: true, Windows: 1},
 			{Name: "infra", Dir: "/p/infra"},
+			{Name: "work", Dir: "/p"},
 		}))
 	})
 
@@ -218,13 +231,12 @@ var _ = Describe("Sessions.Interactive", func() {
 		Expect(manager.Template("infra")).To(Equal(projects.Template{Windows: []sessions.Window{{Name: "infra"}}}))
 	})
 
-	It("saves an edited template alongside the others", func() {
+	It("saves an edited template through the catalog", func() {
 		infra := projects.Template{Windows: []sessions.Window{{Name: "tf", Command: "terraform plan"}}}
 
 		Expect(manager.SaveTemplate("infra", infra)).To(Succeed())
 
-		Expect(f.catalog.templates.Projects).To(HaveKeyWithValue("infra", infra))
-		Expect(f.catalog.templates.Projects).To(HaveKey("api"))
+		Expect(f.catalog.templates.Projects).To(ContainElement(projects.Entry{Name: "infra", Template: infra}))
 	})
 
 	It("lists the running sessions instead when headless", func() {
@@ -245,6 +257,53 @@ var _ = Describe("Sessions.Interactive", func() {
 	})
 })
 
+var _ = Describe("Sessions.Up", func() {
+	It("starts every project in the file that is not running, in file order, then attaches to the first", func() {
+		f := newSessionsFixture()
+		f.live.live = []sessions.Live{{Name: "work", Windows: 2}}
+
+		Expect(f.s.Up()).To(Succeed())
+
+		Expect(f.live.log).To(Equal([]string{"ensure:api:code@/p/api,web@/p/api/frontend", "attach:api"}))
+		Expect(strings.Split(f.stdout.String(), "\n")).To(HaveExactElements(
+			MatchRegexp(`^api\s+started$`),
+			MatchRegexp(`^work\s+running$`),
+			"",
+		))
+	})
+
+	It("keeps going past a project that fails to start, attaches to the next, and reports the failure", func() {
+		f := newSessionsFixture()
+		f.live.fail = map[string]error{"api": errors.New("byobu: no such dir")}
+
+		err := f.s.Up()
+
+		Expect(err).To(MatchError("could not start: api"))
+		Expect(f.live.log).To(Equal([]string{
+			"ensure:api:code@/p/api,web@/p/api/frontend",
+			"ensure:work:API@/p/api,INFRA@/p/infra",
+			"attach:work",
+		}))
+		Expect(f.stdout.String()).To(MatchRegexp(`(?m)^api\s+failed: byobu: no such dir$`))
+	})
+
+	It("attaches to nothing when every project failed to start", func() {
+		f := newSessionsFixture()
+		f.live.fail = map[string]error{"api": errors.New("boom"), "work": errors.New("boom")}
+
+		Expect(f.s.Up()).To(MatchError("could not start: api, work"))
+		Expect(f.live.log).NotTo(ContainElement(HavePrefix("attach:")))
+	})
+
+	It("says where to add projects when the file has none, and attaches to nothing", func() {
+		f := newSessionsFixture()
+		f.catalog.templates = projects.File{}
+
+		Expect(f.s.Up()).To(MatchError("no projects in /cfg/projects.yaml yet: add them with `tars s e`"))
+		Expect(f.live.log).To(BeEmpty())
+	})
+})
+
 var _ = Describe("Sessions.Open", func() {
 	It("attaches to a running session by name", func() {
 		f := newSessionsFixture()
@@ -260,6 +319,14 @@ var _ = Describe("Sessions.Open", func() {
 		Expect(f.s.Open("api")).To(Succeed())
 
 		Expect(f.live.log).To(Equal([]string{"open:api:code@/p/api,web@/p/api/frontend"}))
+	})
+
+	It("starts a declared project with its dirs under projects_dir", func() {
+		f := newSessionsFixture()
+
+		Expect(f.s.Open("work")).To(Succeed())
+
+		Expect(f.live.log).To(Equal([]string{"open:work:API@/p/api,INFRA@/p/infra"}))
 	})
 
 	It("opens the project containing the current dir when no name is given", func() {
