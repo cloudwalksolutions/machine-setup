@@ -149,6 +149,7 @@ var darwinTappedFormulas = []struct {
 var darwinCasks = []tool{
 	{name: "gcloud-cli", description: "Google Cloud SDK and gcloud command", bin: "gcloud"},
 	{name: "shannon-cli", description: "Shannon for developers, from the command line", bin: "shannon", tap: "cloudwalksolutions/tap"},
+	{name: "cllm", description: "Your own LLM server, from the command line", bin: "cllm", tap: "cloudwalksolutions/tap"},
 }
 
 // postInstallSteps finish a toolchain manager's setup so no manual step is left to the user.
