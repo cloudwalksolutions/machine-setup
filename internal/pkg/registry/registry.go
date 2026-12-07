@@ -1,6 +1,7 @@
 package registry
 
 import (
+	"path/filepath"
 	"sync"
 
 	"tars/internal/pkg"
@@ -201,4 +202,11 @@ func (f RegistryFactory) wireLinux(r *DevToolRegistry) {
 		r.Add(apt.NewPackage(t.name, t.description, f.aptKit.Apt, f.aptKit.Cmd))
 	}
 	r.Add(apt.NewGCloudCLI(f.aptKit.Cmd))
+	r.Add(pkg.NewScriptInstaller(
+		"cllm",
+		"Your own LLM server, from the command line",
+		filepath.Join(f.aptKit.Home, ".local", "bin", "cllm"),
+		[]string{"sh", "-c", "curl -fsSL https://cloudwalksolutions.dev/cllm | sh"},
+		f.aptKit.Cmd,
+	))
 }
