@@ -275,11 +275,25 @@ var _ = Describe("RegistryFactory", func() {
 		}))
 	})
 
+	It("on linux, installs cllm with CloudWalk's install script, since there is no brew", func() {
+		var ran []string
+		kit := spyKit()
+		kit.Cmd = func(argv []string, _, _ io.Writer) error {
+			ran = argv
+			return nil
+		}
+		reg := registry.NewRegistryFactory(brew.Runner(brewSpy.Run), kit, nothingOnPath).For("linux")
+
+		Expect(byName(reg, "cllm").Install(io.Discard, io.Discard)).To(Succeed())
+
+		Expect(ran).To(Equal([]string{"sh", "-c", "curl -fsSL https://cloudwalksolutions.dev/cllm | sh"}))
+	})
+
 	It("on linux, lists tools in the same popularity order", func() {
 		Expect(factory.For("linux").Names()).To(Equal([]string{
 			"neovim", "tree-sitter-cli", "byobu", "gh", "jq", "bat", "fzf", "ripgrep",
 			"go", "node", "python",
-			"gcloud",
+			"gcloud", "cllm",
 		}))
 	})
 
@@ -350,6 +364,7 @@ var _ = Describe("RegistryFactory", func() {
 		Expect(os.MkdirAll(filepath.Join(kit.Home, ".local", "nvim"), 0o755)).To(Succeed())
 		Expect(os.MkdirAll(filepath.Join(kit.Home, ".local", "bin"), 0o755)).To(Succeed())
 		Expect(os.WriteFile(filepath.Join(kit.Home, ".local", "bin", "tree-sitter"), nil, 0o755)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(kit.Home, ".local", "bin", "cllm"), nil, 0o755)).To(Succeed())
 		reg := registry.NewRegistryFactory(brew.Runner(brewSpy.Run), kit, nothingOnPath).For("linux")
 
 		for _, tool := range reg.Installables() {
