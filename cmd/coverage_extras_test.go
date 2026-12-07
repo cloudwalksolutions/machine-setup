@@ -117,6 +117,7 @@ var _ = Describe("FileProjectCatalog", func() {
 		profilesPath := filepath.Join(GinkgoT().TempDir(), "profiles.yaml")
 		Expect(os.WriteFile(profilesPath, []byte("projects_dir: "+root+"\n"), 0o644)).To(Succeed())
 		GinkgoT().Setenv("TARS_PROFILES_PATH", profilesPath)
+		GinkgoT().Setenv("TARS_PROJECTS_PATH", filepath.Join(GinkgoT().TempDir(), "projects.yaml"))
 
 		Expect(cmd.NewSessions(&bytes.Buffer{}).Catalog.Projects()).To(Equal([]projects.Project{
 			{Name: "api", Dir: filepath.Join(root, "api")},
