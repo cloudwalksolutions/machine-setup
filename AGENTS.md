@@ -9,7 +9,7 @@ shared bastions: dev tools, dotfiles (Neovim, Zsh, Byobu, Vim), fonts, terminal 
 coding-agent config, and live byobu sessions, one per project: a git repo under
 `projects_dir`, or an entry in `~/.config/tars/projects.yaml` whose window dirs are relative
 to `projects_dir` (`tars s up` starts every entry not running). Verbs: `init` (subcommands
-`agents`, `claude`, `pi`, `project`), `pull`, `push`, `sessions`, `profiles`.
+`agents`, `claude`, `pi`, `project`), `pull`, `push`, `sessions`, `profiles`, `skills install`.
 
 ## Core Philosophy
 
@@ -113,6 +113,10 @@ into `agents/rules/`. Every rule not under `agents.skip_rules` lands on the next
 Claude Code gets one file per rule in `~/.claude/rules/tars/`, a folder tars owns, so skipped
 rules can be removed without touching the user's own rules; pi gets them rendered into
 `~/.pi/agent/AGENTS.md` by `pullRules` in `components/agents.go`.
+
+**Adding a skill**: drop `agents/skills/<name>/SKILL.md`. The `skills` component copies every
+skill into `~/.claude/skills` (Claude Code) and `~/.agents/skills` (pi) on `tars pull` and
+`tars skills install`. A task both agents run by name is a skill, not a pi prompt.
 
 **The edit guard**: `agents/edit-guard.json` is the one table of denied-command patterns
 (`match`, optional `and` and `unless`, each a regex in the subset POSIX ERE and JavaScript

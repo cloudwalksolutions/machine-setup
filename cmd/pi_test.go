@@ -161,7 +161,7 @@ var _ = Describe("tars init pi (headless, temp HOME, fake pi and ollama on PATH)
 		Expect(run("init", "pi")).To(Succeed())
 
 		Expect(filepath.Join(agent, "agents", "tars.md")).To(BeARegularFile())
-		Expect(filepath.Join(agent, "prompts", "tdd.md")).To(BeARegularFile())
+		Expect(filepath.Join(agent, "prompts", "plan.md")).To(BeARegularFile())
 		Expect(filepath.Join(agent, "extensions", "block-unreviewable-edits.ts")).To(BeARegularFile())
 		Expect(read(filepath.Join(agent, "AGENTS.md"))).To(ContainSubstring("## TDD, strictly"))
 		models := read(filepath.Join(agent, "models.json"))

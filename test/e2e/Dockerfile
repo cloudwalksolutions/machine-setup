@@ -49,6 +49,8 @@ RUN test -f "$HOME/.vimrc" \
  && test -f "$HOME/.claude/rules/tars/20-prs-and-ci.md" \
  && test -f "$HOME/.claude/skills/tdd/SKILL.md" \
  && test -f "$HOME/.claude/skills/pr/SKILL.md" \
+ && test -f "$HOME/.agents/skills/tdd/SKILL.md" \
+ && test -f "$HOME/.agents/skills/pr/SKILL.md" \
  && test ! -e "$HOME/.claude/CLAUDE.md" \
  && grep -q 'block-unreviewable-edits.sh' "$HOME/.claude/settings.json" \
  && grep -q 'require-pr-link.sh' "$HOME/.claude/settings.json"
@@ -115,7 +117,7 @@ RUN TARS_NO_FORM=1 tars init agents \
 # pi: agent, prompts, edit guard, permissions and AGENTS.md land from pull alone;
 # providers are never written without saved choices.
 RUN test -f "$HOME/.pi/agent/agents/tars.md" \
- && test -f "$HOME/.pi/agent/prompts/tdd.md" \
+ && test -f "$HOME/.pi/agent/prompts/plan.md" \
  && test -f "$HOME/.pi/agent/extensions/block-unreviewable-edits.ts" \
  && cmp -s "$HOME/.pi/agent/edit-guard.json" "$HOME/.claude/edit-guard.json" \
  && test -f "$HOME/.pi/agent/extensions/pi-permission-system/config.json" \
@@ -145,6 +147,11 @@ USER userc
 WORKDIR /home/userc
 ENV HOME=/home/userc
 ENV TARS_REPO=
+
+RUN tars skills install \
+ && test -f "$HOME/.claude/skills/tdd/SKILL.md" \
+ && test -f "$HOME/.agents/skills/pr/SKILL.md" \
+ && test ! -e "$HOME/.zshrc"
 
 RUN tars pull \
  && test -f "$HOME/.local/share/tars/repo/zsh/zshrc" \

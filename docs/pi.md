@@ -39,7 +39,7 @@ uninstalls anything.
 | Path | Source |
 |---|---|
 | `agents/tars.md` | `pi/agents/tars.md` — tools allowlist, thinking off, how to run a task (the rules themselves are AGENTS.md) |
-| `prompts/tdd.md`, `plan.md`, `pr.md` | `pi/prompts/` — `/tdd`, `/plan`, `/pr` |
+| `prompts/plan.md` | `pi/prompts/` — `/plan` |
 | `extensions/block-unreviewable-edits.ts` | `pi/extensions/` — evaluates the edit-guard table: denies `sed -i`, interpreter writes, redirects onto source files |
 | `edit-guard.json` | `agents/edit-guard.json` — the denied-command patterns, shared with Claude Code's hook |
 | `extensions/pi-permission-system/config.json` | `pi/permissions.json` — deny `rm -rf /`, `git reset --hard`, writes to `~/.ssh`, `*.env` |

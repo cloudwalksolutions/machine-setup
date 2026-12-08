@@ -79,6 +79,7 @@ git clone https://github.com/cloudwalksolutions/machine-setup.git && cd machine-
 | `tars push` | | Capture local config edits back into a repo clone |
 | `tars sessions` | `s`, `by` | Manage live byobu sessions; start one per project, discovered or declared, from its template; `up` starts them all (`-i` for a full-screen manager) |
 | `tars profiles` | `p` | Switch git, GitHub and SSH identity per project dir |
+| `tars skills install` | `sk i` | Install the `/tdd` and `/pr` skills for Claude Code (`~/.claude/skills`) and pi (`~/.agents/skills`); `pull` and `init` do this too |
 | `tars init agents` | `i a` | Pick which shared rules every coding agent renders (`CLAUDE.md`, `AGENTS.md`) |
 | `tars init claude` | `i c` | Pick and apply Claude Code pieces: hooks, settings |
 | `tars init pi` | `i pi` | Set up the pi coding agent: packages, local ollama models, baseline agent |
@@ -103,9 +104,11 @@ Every file below is archived to `~/.local/state/tars/backups/<component>/vN`
 - With profiles configured: the managed block in `~/.gitconfig` and `~/.config/tars/profiles/<alias>.gitconfig`
 - `~/.claude/`: the `block-unreviewable-edits.sh` hook with its `edit-guard.json` rule
   table, the `require-pr-link.sh` Stop hook, the `block-secret-reads.sh` and
-  `ask-before-tickets.sh` hooks, the `/tdd` and `/pr` skills, the rules from `agents/rules/` under
+  `ask-before-tickets.sh` hooks, the rules from `agents/rules/` under
   `rules/tars/`, and a merge of `claude/settings.json` into `settings.json`. Machine-local keys such as `autoMode` and `permissions` are left
   alone; `~/.claude.json` is never touched
+- The `/tdd` and `/pr` skills from `agents/skills/`, into `~/.claude/skills` (Claude Code) and
+  `~/.agents/skills` (pi), next to your own skills; `tars skills install` does this step alone
 
 Never overwritten, seeded once when absent: `~/.zshrc_secret`, `~/.zprofile_local`,
 `~/.config/tars/profiles/<alias>.env`. `~/.zshrc_funcs` is yours entirely.
@@ -233,11 +236,12 @@ For each account (example: name `cloudwalk`, alias `cws`):
   `~/.config/tars/profiles/<alias>.gitconfig`
 - `~/.claude/`: the `block-unreviewable-edits.sh` hook with its `edit-guard.json` rule
   table, the `require-pr-link.sh` Stop hook, the `block-secret-reads.sh` and
-  `ask-before-tickets.sh` hooks, the `/tdd` and `/pr` skills, the rules from `agents/rules/` under
+  `ask-before-tickets.sh` hooks, the rules from `agents/rules/` under
   `rules/tars/`, and a merge of `claude/settings.json` (model, theme, plugins, the hook entries) into
   `settings.json`. Machine-local keys such as
   `autoMode` and `permissions` are left alone; `~/.claude.json` is never touched.
-- `~/.pi/agent/`: the `tars` agent, `/tdd` `/plan` `/pr` prompts, the edit-guard
+- `~/.claude/skills` and `~/.agents/skills`: the `/tdd` and `/pr` skills, for Claude Code and pi.
+- `~/.pi/agent/`: the `tars` agent, the `/plan` prompt, the edit-guard
   extension over the same `edit-guard.json` table, a permission baseline, `AGENTS.md`
   rendered from the same rules as Claude, and a merge of `pi/settings.json` (packages, thinking off). The only
   provider tars touches is local ollama (models chosen in `tars init pi`); other

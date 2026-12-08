@@ -56,6 +56,7 @@ func AllPullable(opts Options) []Component {
 		NewProfiles(opts),
 		NewClaude(opts),
 		NewPi(opts),
+		NewSkills(opts),
 	}
 }
 

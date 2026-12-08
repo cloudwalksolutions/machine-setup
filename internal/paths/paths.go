@@ -18,6 +18,7 @@ type Paths struct {
 	Claude   ClaudePaths
 	Pi       PiPaths
 	Agents   AgentsPaths
+	Skills   SkillsPaths
 }
 
 // AgentsPaths locates the agent-neutral content under agents/.
@@ -53,11 +54,16 @@ type ClaudePaths struct {
 	SettingsLocal  string
 	HooksRepo      string
 	HooksLocal     string
-	SkillsRepo     string
-	SkillsLocal    string
 	ClaudeMDLocal  string
 	RulesLocal     string
 	EditGuardLocal string
+}
+
+// SkillsPaths maps the repo's agent skills onto each agent's skills dir.
+type SkillsPaths struct {
+	Repo        string
+	ClaudeLocal string
+	AgentsLocal string
 }
 
 // ProfilesPaths locates the rendered per-profile files and the gitconfig they hook into.
@@ -234,11 +240,14 @@ func ForOS(repoRoot, home, goos string) Paths {
 			SettingsLocal:  filepath.Join(home, ".claude", "settings.json"),
 			HooksRepo:      filepath.Join(repoRoot, "claude", "hooks"),
 			HooksLocal:     filepath.Join(home, ".claude", "hooks"),
-			SkillsRepo:     filepath.Join(repoRoot, "claude", "skills"),
-			SkillsLocal:    filepath.Join(home, ".claude", "skills"),
 			ClaudeMDLocal:  filepath.Join(home, ".claude", "CLAUDE.md"),
 			RulesLocal:     filepath.Join(home, ".claude", "rules", "tars"),
 			EditGuardLocal: filepath.Join(home, ".claude", "edit-guard.json"),
+		},
+		Skills: SkillsPaths{
+			Repo:        filepath.Join(repoRoot, "agents", "skills"),
+			ClaudeLocal: filepath.Join(home, ".claude", "skills"),
+			AgentsLocal: filepath.Join(home, ".agents", "skills"),
 		},
 		Pi: piPaths(repoRoot, filepath.Join(home, ".pi", "agent")),
 		Agents: AgentsPaths{
