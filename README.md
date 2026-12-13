@@ -53,7 +53,8 @@ git clone https://github.com/cloudwalksolutions/machine-setup.git && cd machine-
    One screen from start to finish: a tool checklist (installed tools show their
    version and start unchecked), brew or apt installs with a live output pane, oh-my-zsh
    and Powerlevel10k, then the config components. Finished steps scroll up as ✓/✗ lines,
-   so the terminal history is the log. Nothing needs sudo: fonts go into your user font
+   so the terminal history is the log. Only apt installs on Linux need sudo, so `init`
+   asks for your password once before the first screen; fonts go into your user font
    dir. A failed step is marked and setup continues; fix the cause and run `tars pull`.
    Ctrl+C stops after the current item; at a picker it skips that choice.
 

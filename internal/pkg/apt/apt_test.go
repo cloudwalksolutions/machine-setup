@@ -25,6 +25,36 @@ var _ = Describe("SudoAptArgs", func() {
 	})
 })
 
+var _ = Describe("EnsureSudo", func() {
+	It("returns the prompt's error when sudo needs a password and the prompt fails", func() {
+		var steps [][]string
+		run := func(argv []string, _, _ io.Writer) error {
+			steps = append(steps, argv)
+			if argv[1] == "-n" {
+				return errors.New("a password is required")
+			}
+			return errors.New("3 incorrect password attempts")
+		}
+
+		err := apt.EnsureSudo(run, &bytes.Buffer{}, &bytes.Buffer{})
+
+		Expect(err).To(MatchError("3 incorrect password attempts"))
+		Expect(steps).To(Equal([][]string{{"sudo", "-n", "true"}, {"sudo", "-v"}}))
+	})
+
+	It("does not prompt when sudo already works without a password", func() {
+		var steps [][]string
+		run := func(argv []string, _, _ io.Writer) error {
+			steps = append(steps, argv)
+			return nil
+		}
+
+		Expect(apt.EnsureSudo(run, &bytes.Buffer{}, &bytes.Buffer{})).To(Succeed())
+
+		Expect(steps).To(Equal([][]string{{"sudo", "-n", "true"}}))
+	})
+})
+
 var _ = Describe("Package", func() {
 	It("carries its name and description", func() {
 		p := apt.NewPackage("byobu", "tmux sessions with a status bar", nil)
