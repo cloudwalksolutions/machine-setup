@@ -2,6 +2,7 @@ package apt_test
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"bytes"
 	"compress/gzip"
 	"errors"
@@ -470,5 +471,83 @@ var _ = Describe("TreeSitterCLI", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(status).To(Equal(pkg.StatusNotInstalled))
 		Expect(detail).To(BeEmpty())
+	})
+})
+
+var _ = Describe("ReleaseBinary", func() {
+	zipped := func(member, body string) io.ReadCloser {
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		w, err := zw.Create(member)
+		Expect(err).NotTo(HaveOccurred())
+		_, err = w.Write([]byte(body))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(zw.Close()).To(Succeed())
+		return io.NopCloser(&buf)
+	}
+
+	kubelogin := func(home string, fetch apt.Fetcher) apt.ReleaseBinary {
+		return apt.ReleaseBinary{
+			Tool:      "kubelogin",
+			Bin:       "kubectl-oidc_login",
+			URL:       "https://example.test/v1/kubelogin_linux_%s.zip",
+			ZipMember: "kubelogin",
+			Fetch:     fetch,
+			Home:      home,
+			Arch:      "arm64",
+		}
+	}
+
+	It("fails without writing the binary when the zip has no such member", func() {
+		home := GinkgoT().TempDir()
+		fetch := func(string) (io.ReadCloser, error) { return zipped("README.md", "docs"), nil }
+
+		err := kubelogin(home, fetch).Install(&bytes.Buffer{}, &bytes.Buffer{})
+
+		Expect(err).To(MatchError(ContainSubstring(`no "kubelogin" in the kubelogin download`)))
+		Expect(filepath.Join(home, ".local", "bin", "kubectl-oidc_login")).NotTo(BeAnExistingFile())
+	})
+
+	It("downloads the arch asset and writes the zip member as an executable ~/.local/bin/<bin>", func() {
+		home := GinkgoT().TempDir()
+		var gotURL string
+		fetch := func(url string) (io.ReadCloser, error) {
+			gotURL = url
+			return zipped("kubelogin", "ELF-KL"), nil
+		}
+
+		Expect(kubelogin(home, fetch).Install(&bytes.Buffer{}, &bytes.Buffer{})).To(Succeed())
+
+		Expect(gotURL).To(Equal("https://example.test/v1/kubelogin_linux_arm64.zip"))
+		bin := filepath.Join(home, ".local", "bin", "kubectl-oidc_login")
+		data, err := os.ReadFile(bin)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(data)).To(Equal("ELF-KL"))
+		info, err := os.Stat(bin)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(info.Mode().Perm() & 0o111).NotTo(BeZero())
+	})
+
+	It("counts as installed when its binary is anywhere on PATH, with the version it prints", func() {
+		var asked string
+		probe := pkg.PathProbe{
+			LookPath: func(file string) (string, error) {
+				asked = file
+				return "/opt/elsewhere/" + file, nil
+			},
+			Run: func(_ []string, stdout, _ io.Writer) error {
+				_, _ = io.WriteString(stdout, "kubelogin version v1.36.5\n")
+				return nil
+			},
+		}
+		tool := kubelogin(GinkgoT().TempDir(), nil)
+		tool.Probe = probe
+
+		status, version, err := tool.Status()
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(asked).To(Equal("kubectl-oidc_login"))
+		Expect(status).To(Equal(pkg.StatusUpToDate))
+		Expect(version).To(Equal("1.36.5"))
 	})
 })

@@ -2,12 +2,14 @@ package registry_test
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"bytes"
 	"compress/gzip"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -152,12 +154,24 @@ var _ = Describe("RegistryFactory", func() {
 		return io.NopCloser(&buf)
 	}
 
+	kubeloginZip := func() io.ReadCloser {
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		_, err := zw.Create("kubelogin")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(zw.Close()).To(Succeed())
+		return io.NopCloser(&buf)
+	}
+
 	spyKit := func() apt.Kit {
 		return apt.Kit{
 			Apt: aptSpy.Run,
 			Cmd: cmdSpy.Run,
-			Fetch: func(string) (io.ReadCloser, error) {
+			Fetch: func(url string) (io.ReadCloser, error) {
 				fetchCalls++
+				if strings.HasSuffix(url, ".zip") {
+					return kubeloginZip(), nil
+				}
 				return minimalTarGz(), nil
 			},
 			Home: GinkgoT().TempDir(),
@@ -293,8 +307,55 @@ var _ = Describe("RegistryFactory", func() {
 		Expect(factory.For("linux").Names()).To(Equal([]string{
 			"neovim", "tree-sitter-cli", "byobu", "gh", "jq", "bat", "fzf", "ripgrep",
 			"go", "node", "python",
-			"gcloud", "cllm",
+			"gcloud", "kubelogin", "cllm",
 		}))
+	})
+
+	It("on darwin, kubelogin installs from brew and is found by its kubectl plugin binary", func() {
+		var installed []string
+		brewWithoutIt := func(args []string, _, _ io.Writer) error {
+			if args[0] == "install" {
+				installed = args
+				return nil
+			}
+			return errors.New("exit status 1")
+		}
+		var asked []string
+		probe := pkg.PathProbe{LookPath: func(file string) (string, error) {
+			asked = append(asked, file)
+			return "", errors.New("not found")
+		}}
+		kubelogin := byName(registry.NewRegistryFactory(brew.Runner(brewWithoutIt), spyKit(), probe).For("darwin"), "kubelogin")
+
+		_, _, err := kubelogin.Status()
+		Expect(err).NotTo(HaveOccurred())
+		Expect(kubelogin.Install(io.Discard, io.Discard)).To(Succeed())
+
+		Expect(asked).To(Equal([]string{"kubectl-oidc_login"}))
+		Expect(installed).To(Equal([]string{"install", "kubelogin"}))
+	})
+
+	It("on linux, kubelogin downloads its release zip instead of using apt, and is found by PATH", func() {
+		var gotURL string
+		kit := spyKit()
+		kit.Fetch = func(url string) (io.ReadCloser, error) {
+			gotURL = url
+			return nil, errors.New("offline")
+		}
+		var asked string
+		probe := pkg.PathProbe{LookPath: func(file string) (string, error) {
+			asked = file
+			return "", errors.New("not found")
+		}}
+		kubelogin := byName(registry.NewRegistryFactory(brew.Runner(brewSpy.Run), kit, probe).For("linux"), "kubelogin")
+
+		Expect(kubelogin.Install(io.Discard, io.Discard)).To(MatchError(ContainSubstring("offline")))
+		_, _, err := kubelogin.Status()
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(gotURL).To(MatchRegexp(`^https://github\.com/int128/kubelogin/releases/download/v[\d.]+/kubelogin_linux_(amd64|arm64)\.zip$`))
+		Expect(asked).To(Equal("kubectl-oidc_login"))
+		Expect(aptSpy.calls).To(Equal(0))
 	})
 
 	It("gives every tool on both platforms a concise description", func() {
@@ -359,19 +420,24 @@ var _ = Describe("RegistryFactory", func() {
 		}
 	})
 
-	It("on linux, every installable reports its status through the injected command seam", func() {
+	It("on linux, every installable reports its status through an injected seam", func() {
 		kit := spyKit()
 		Expect(os.MkdirAll(filepath.Join(kit.Home, ".local", "nvim"), 0o755)).To(Succeed())
 		Expect(os.MkdirAll(filepath.Join(kit.Home, ".local", "bin"), 0o755)).To(Succeed())
 		Expect(os.WriteFile(filepath.Join(kit.Home, ".local", "bin", "tree-sitter"), nil, 0o755)).To(Succeed())
 		Expect(os.WriteFile(filepath.Join(kit.Home, ".local", "bin", "cllm"), nil, 0o755)).To(Succeed())
-		reg := registry.NewRegistryFactory(brew.Runner(brewSpy.Run), kit, nothingOnPath).For("linux")
+		lookups := 0
+		probe := pkg.PathProbe{LookPath: func(string) (string, error) {
+			lookups++
+			return "", errors.New("not found")
+		}}
+		reg := registry.NewRegistryFactory(brew.Runner(brewSpy.Run), kit, probe).For("linux")
 
 		for _, tool := range reg.Installables() {
-			before := cmdSpy.calls
+			before := cmdSpy.calls + lookups
 			_, _, err := tool.Status()
 			Expect(err).NotTo(HaveOccurred(), tool.Name())
-			Expect(cmdSpy.calls).To(BeNumerically(">", before), "%s did not query through the seam", tool.Name())
+			Expect(cmdSpy.calls+lookups).To(BeNumerically(">", before), "%s did not query through a seam", tool.Name())
 		}
 	})
 

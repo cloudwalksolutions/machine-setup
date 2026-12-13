@@ -6,6 +6,7 @@ package apt
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"bytes"
 	"compress/gzip"
 	"fmt"
@@ -304,6 +305,81 @@ func (t TreeSitterCLI) Install(stdout, _ io.Writer) error {
 	if _, err := io.Copy(f, gz); err != nil {
 		_ = f.Close()
 		return fmt.Errorf("extracting tree-sitter: %w", err)
+	}
+	return f.Close()
+}
+
+// ReleaseBinary installs one upstream release binary to <Home>/.local/bin/<Bin>,
+// for tools apt does not carry. URL takes the arch ("amd64" | "arm64") as %s.
+type ReleaseBinary struct {
+	Tool      string
+	About     string
+	Bin       string
+	URL       string
+	ZipMember string
+	Fetch     Fetcher
+	Home      string
+	Arch      string // empty means runtime.GOARCH
+	Probe     pkg.PathProbe
+}
+
+// Name matches the brew formula so both platforms list the same tool.
+func (b ReleaseBinary) Name() string { return b.Tool }
+
+// Description returns the picker blurb.
+func (b ReleaseBinary) Description() string { return b.About }
+
+// Status finds Bin anywhere on PATH, so a copy another installer put there counts.
+func (b ReleaseBinary) Status() (pkg.InstallStatus, string, error) {
+	return b.Probe.Status(b.Bin)
+}
+
+// Install downloads the release asset and writes ZipMember from it executable onto PATH.
+func (b ReleaseBinary) Install(stdout, _ io.Writer) error {
+	arch := b.Arch
+	if arch == "" {
+		arch = runtime.GOARCH
+	}
+	bin := filepath.Join(b.Home, ".local", "bin", b.Bin)
+
+	fmt.Fprintf(stdout, "Downloading %s to %s...\n", b.Tool, bin)
+	body, err := b.Fetch(fmt.Sprintf(b.URL, arch))
+	if err != nil {
+		return fmt.Errorf("downloading %s: %w", b.Tool, err)
+	}
+	defer body.Close()
+	raw, err := io.ReadAll(body)
+	if err != nil {
+		return fmt.Errorf("downloading %s: %w", b.Tool, err)
+	}
+	archive, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	if err != nil {
+		return fmt.Errorf("extracting %s: %w", b.Tool, err)
+	}
+	for _, f := range archive.File {
+		if f.Name == b.ZipMember {
+			member, err := f.Open()
+			if err != nil {
+				return fmt.Errorf("extracting %s: %w", b.Tool, err)
+			}
+			defer member.Close()
+			return writeExecutable(bin, member)
+		}
+	}
+	return fmt.Errorf("no %q in the %s download", b.ZipMember, b.Tool)
+}
+
+func writeExecutable(path string, content io.Reader) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(f, content); err != nil { //nolint:gosec // trusted release asset
+		_ = f.Close()
+		return err
 	}
 	return f.Close()
 }
