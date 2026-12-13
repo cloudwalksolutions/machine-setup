@@ -30,7 +30,7 @@ type Runner func(argv []string, stdout, stderr io.Writer) error
 
 // Installer installs RVM by running its official curl-pipe bootstrap.
 type Installer struct {
-	// Dir is the path that signals "already installed" (typically ~/.rvm).
+	// Dir is rvm's home (typically ~/.rvm); its VERSION file signals "already installed".
 	Dir    string
 	Runner Runner
 }
@@ -46,9 +46,9 @@ func (Installer) Name() string { return "rvm" }
 // Description returns the picker blurb.
 func (Installer) Description() string { return "Ruby Version Manager" }
 
-// Install imports the signing keys and runs the bootstrap if Dir does not exist; otherwise no-ops.
+// Install imports the signing keys and runs the bootstrap unless rvm is already installed.
 func (i Installer) Install(stdout, stderr io.Writer) error {
-	if _, err := os.Stat(i.Dir); err == nil {
+	if _, err := os.Stat(filepath.Join(i.Dir, "VERSION")); err == nil {
 		return nil
 	}
 	if err := i.Runner([]string{"bash", "-c", importKeysScript}, stdout, stderr); err != nil {
@@ -57,12 +57,12 @@ func (i Installer) Install(stdout, stderr io.Writer) error {
 	return i.Runner([]string{"bash", "-c", installScript}, stdout, stderr)
 }
 
-// Status reports the version rvm records in <Dir>/VERSION once Dir exists.
+// Status reports the version rvm records in <Dir>/VERSION; without that file rvm is not installed.
 func (i Installer) Status() (pkg.InstallStatus, string, error) {
-	if _, err := os.Stat(i.Dir); err != nil {
+	raw, err := os.ReadFile(filepath.Join(i.Dir, "VERSION"))
+	if err != nil {
 		return pkg.StatusNotInstalled, "", nil
 	}
-	raw, _ := os.ReadFile(filepath.Join(i.Dir, "VERSION"))
 	return pkg.StatusUpToDate, strings.TrimSpace(string(raw)), nil
 }
 
