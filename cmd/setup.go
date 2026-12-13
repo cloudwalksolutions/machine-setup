@@ -7,6 +7,7 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -245,7 +246,14 @@ func (p IterativeInstaller) InstallAll(available []pkg.Installable, selected []s
 			continue
 		}
 		p.Report.ItemStarted(inst.Name())
-		p.Report.ItemDone(inst.Name(), inst.Install(stdout, stderr))
+		var lastLine string
+		lines := &report.LineWriter{Emit: func(line string) { lastLine = line }}
+		err := inst.Install(stdout, io.MultiWriter(stderr, lines))
+		_ = lines.Close()
+		if err != nil && lastLine != "" {
+			err = fmt.Errorf("%w: %s", err, lastLine)
+		}
+		p.Report.ItemDone(inst.Name(), err)
 	}
 }
 

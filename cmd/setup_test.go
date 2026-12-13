@@ -105,15 +105,17 @@ func (r *fixedRegistry) Catalog() []pkg.ToolInfo {
 }
 
 type spyInstallable struct {
-	name string
-	log  *[]string
-	err  error
+	name   string
+	log    *[]string
+	err    error
+	stderr string
 }
 
 func (s *spyInstallable) Name() string        { return s.name }
 func (s *spyInstallable) Description() string { return "about " + s.name }
-func (s *spyInstallable) Install(_, _ io.Writer) error {
+func (s *spyInstallable) Install(_, stderr io.Writer) error {
 	*s.log = append(*s.log, s.name)
+	_, _ = io.WriteString(stderr, s.stderr)
 	return s.err
 }
 func (s *spyInstallable) Status() (pkg.InstallStatus, string, error) {

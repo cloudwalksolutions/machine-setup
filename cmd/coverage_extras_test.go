@@ -35,6 +35,22 @@ var _ = Describe("IterativeInstaller.InstallAll", func() {
 		Expect(stderr.String()).To(ContainSubstring("go"))
 		Expect(stderr.String()).To(ContainSubstring("mirror down"))
 	})
+
+	It("reports a failed install with the last line the command printed to stderr", func() {
+		var log []string
+		stderr := &bytes.Buffer{}
+		available := []pkg.Installable{&spyInstallable{
+			name:   "bat",
+			log:    &log,
+			err:    fmt.Errorf("exit status 1"),
+			stderr: "Reading package lists...\nsudo: a password is required\n",
+		}}
+
+		cmd.IterativeInstaller{Report: report.Text{Stdout: &bytes.Buffer{}, Stderr: stderr}}.
+			InstallAll(available, []string{"bat"})
+
+		Expect(stderr.String()).To(ContainSubstring("bat: exit status 1: sudo: a password is required"))
+	})
 })
 
 var _ = Describe("FileConfigStore", func() {
