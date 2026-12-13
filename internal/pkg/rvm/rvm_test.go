@@ -34,6 +34,16 @@ var _ = Describe("rvm.Installer.Status", func() {
 		Expect(detail).To(Equal("1.29.12"))
 	})
 
+	It("reports not installed when a failed install left the rvm dir without a VERSION", func() {
+		dir := filepath.Join(GinkgoT().TempDir(), ".rvm")
+		Expect(os.MkdirAll(filepath.Join(dir, "archives"), 0o755)).To(Succeed())
+
+		status, _, err := rvm.NewInstaller(dir, nil).Status()
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(status).To(Equal(pkg.StatusNotInstalled))
+	})
+
 	It("reports not installed when the rvm dir is missing", func() {
 		status, detail, err := rvm.NewInstaller(filepath.Join(GinkgoT().TempDir(), ".rvm"), nil).Status()
 
@@ -57,11 +67,12 @@ var _ = Describe("rvm.Installer.Install", func() {
 		stderr = &bytes.Buffer{}
 	})
 
-	It("is a no-op when the rvm dir already exists", func() {
+	It("is a no-op when rvm is already installed", func() {
 		Expect(os.MkdirAll(dir, 0o755)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(dir, "VERSION"), []byte("1.29.12\n"), 0o644)).To(Succeed())
 
 		installer := rvm.NewInstaller(dir, func(_ []string, _, _ io.Writer) error {
-			panic("runner must not be called when dir exists")
+			panic("runner must not be called when rvm is installed")
 		})
 
 		Expect(installer.Install(stdout, stderr)).To(Succeed())
@@ -87,6 +98,19 @@ var _ = Describe("rvm.Installer.Install", func() {
 		))
 		Expect(gotStdout).To(BeIdenticalTo(io.Writer(stdout)))
 		Expect(gotStderr).To(BeIdenticalTo(io.Writer(stderr)))
+	})
+
+	It("installs again when a failed install left the rvm dir without a VERSION", func() {
+		Expect(os.MkdirAll(filepath.Join(dir, "archives"), 0o755)).To(Succeed())
+		calls := 0
+		installer := rvm.NewInstaller(dir, func(_ []string, _, _ io.Writer) error {
+			calls++
+			return nil
+		})
+
+		Expect(installer.Install(stdout, stderr)).To(Succeed())
+
+		Expect(calls).To(Equal(2))
 	})
 
 	It("does not run the installer when importing the signing keys fails", func() {
