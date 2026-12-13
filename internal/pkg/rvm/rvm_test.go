@@ -2,6 +2,7 @@ package rvm_test
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -59,29 +60,44 @@ var _ = Describe("rvm.Installer.Install", func() {
 	It("is a no-op when the rvm dir already exists", func() {
 		Expect(os.MkdirAll(dir, 0o755)).To(Succeed())
 
-		installer := rvm.NewInstaller(dir, func(_, _ io.Writer) error {
+		installer := rvm.NewInstaller(dir, func(_ []string, _, _ io.Writer) error {
 			panic("runner must not be called when dir exists")
 		})
 
 		Expect(installer.Install(stdout, stderr)).To(Succeed())
 	})
 
-	It("invokes the runner with the caller's writers when Dir is missing", func() {
+	It("imports rvm's signing keys, then runs the installer, with the caller's writers", func() {
 		var (
+			scripts   []string
 			gotStdout io.Writer
 			gotStderr io.Writer
-			calls     int
 		)
-		installer := rvm.NewInstaller(dir, func(o, e io.Writer) error {
-			calls++
+		installer := rvm.NewInstaller(dir, func(argv []string, o, e io.Writer) error {
+			scripts = append(scripts, argv[len(argv)-1])
 			gotStdout, gotStderr = o, e
 			return nil
 		})
 
 		Expect(installer.Install(stdout, stderr)).To(Succeed())
 
-		Expect(calls).To(Equal(1))
+		Expect(scripts).To(HaveExactElements(
+			And(ContainSubstring("https://rvm.io/"), ContainSubstring("--import")),
+			ContainSubstring("https://get.rvm.io"),
+		))
 		Expect(gotStdout).To(BeIdenticalTo(io.Writer(stdout)))
 		Expect(gotStderr).To(BeIdenticalTo(io.Writer(stderr)))
+	})
+
+	It("does not run the installer when importing the signing keys fails", func() {
+		calls := 0
+		installer := rvm.NewInstaller(dir, func(_ []string, _, _ io.Writer) error {
+			calls++
+			return errors.New("keys unreachable")
+		})
+
+		Expect(installer.Install(stdout, stderr)).To(MatchError(ContainSubstring("keys unreachable")))
+
+		Expect(calls).To(Equal(1))
 	})
 })

@@ -5,6 +5,7 @@
 package rvm
 
 import (
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -18,16 +19,24 @@ import (
 // the `stable` channel — same as the canonical instructions on rvm.io.
 const installScript = `\curl -sSL https://get.rvm.io | bash -s stable`
 
+// importKeysScript imports RVM's release signing keys when gpg is installed.
+const importKeysScript = `gpg=$(command -v gpg2 || command -v gpg) || exit 0
+for key in mpapis pkuczynski; do
+  \curl -sSL "https://rvm.io/$key.asc" | "$gpg" --import - || exit 1
+done`
+
+// Runner runs one argv; tests replace it.
+type Runner func(argv []string, stdout, stderr io.Writer) error
+
 // Installer installs RVM by running its official curl-pipe bootstrap.
 type Installer struct {
 	// Dir is the path that signals "already installed" (typically ~/.rvm).
-	Dir string
-	// Runner is the side-effect; tests replace it.
-	Runner func(stdout, stderr io.Writer) error
+	Dir    string
+	Runner Runner
 }
 
 // NewInstaller binds an Installer to a target Dir and a Runner.
-func NewInstaller(dir string, run func(stdout, stderr io.Writer) error) Installer {
+func NewInstaller(dir string, run Runner) Installer {
 	return Installer{Dir: dir, Runner: run}
 }
 
@@ -37,12 +46,15 @@ func (Installer) Name() string { return "rvm" }
 // Description returns the picker blurb.
 func (Installer) Description() string { return "Ruby Version Manager" }
 
-// Install runs the bootstrap if Dir does not exist; otherwise no-ops.
+// Install imports the signing keys and runs the bootstrap if Dir does not exist; otherwise no-ops.
 func (i Installer) Install(stdout, stderr io.Writer) error {
 	if _, err := os.Stat(i.Dir); err == nil {
 		return nil
 	}
-	return i.Runner(stdout, stderr)
+	if err := i.Runner([]string{"bash", "-c", importKeysScript}, stdout, stderr); err != nil {
+		return fmt.Errorf("importing rvm signing keys: %w", err)
+	}
+	return i.Runner([]string{"bash", "-c", installScript}, stdout, stderr)
 }
 
 // Status reports the version rvm records in <Dir>/VERSION once Dir exists.
@@ -54,11 +66,10 @@ func (i Installer) Status() (pkg.InstallStatus, string, error) {
 	return pkg.StatusUpToDate, strings.TrimSpace(string(raw)), nil
 }
 
-// DefaultRunner returns the production Runner: a bash pipe of the official
-// RVM install script with the `stable` channel.
-func DefaultRunner() func(stdout, stderr io.Writer) error {
-	return func(stdout, stderr io.Writer) error {
-		cmd := exec.Command("bash", "-c", installScript)
+// DefaultRunner returns the production Runner.
+func DefaultRunner() Runner {
+	return func(argv []string, stdout, stderr io.Writer) error {
+		cmd := exec.Command(argv[0], argv[1:]...)
 		cmd.Stdout = stdout
 		cmd.Stderr = stderr
 		return cmd.Run()
