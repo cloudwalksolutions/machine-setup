@@ -136,6 +136,7 @@ var darwinFormulas = []tool{
 	{name: "yarn", description: "JavaScript package manager"},
 	{name: "n", description: "Switch Node.js versions"},
 	{name: "ansible", description: "Agentless config management and playbooks"},
+	{name: "kubelogin", description: "kubectl OIDC login plugin (oidc-login)", bin: "kubectl-oidc_login"},
 }
 
 // darwinTappedFormulas need `brew tap <tap>` first; installed as <tap>/<name>.
@@ -202,6 +203,16 @@ func (f RegistryFactory) wireLinux(r *DevToolRegistry) {
 		r.Add(apt.NewPackage(t.name, t.description, f.aptKit.Apt, f.aptKit.Cmd))
 	}
 	r.Add(apt.NewGCloudCLI(f.aptKit.Cmd))
+	r.Add(apt.ReleaseBinary{
+		Tool:      "kubelogin",
+		About:     "kubectl OIDC login plugin (oidc-login)",
+		Bin:       "kubectl-oidc_login",
+		URL:       "https://github.com/int128/kubelogin/releases/download/v1.36.5/kubelogin_linux_%s.zip",
+		ZipMember: "kubelogin",
+		Fetch:     f.aptKit.Fetch,
+		Home:      f.aptKit.Home,
+		Probe:     f.probe,
+	})
 	r.Add(pkg.NewScriptInstaller(
 		"cllm",
 		"Your own LLM server, from the command line",

@@ -20,7 +20,7 @@ var categorizedPackages = map[string][]string{
 		"go", "node", "python", "ruby", "rustup", "ghcup", "yarn", "n", "rvm",
 	},
 	"DevOps & Infrastructure": {
-		"terraform", "ansible", "gcloud-cli", "gcloud",
+		"terraform", "ansible", "gcloud-cli", "gcloud", "kubelogin",
 	},
 }
 
