@@ -30,6 +30,15 @@ func SudoAptArgs(args []string) []string {
 	return append([]string{"sudo", "-n", "DEBIAN_FRONTEND=noninteractive", "apt-get"}, args...)
 }
 
+// EnsureSudo gets a sudo ticket for the `sudo -n` installs that follow: when
+// sudo needs a password it asks once with `sudo -v`, which prompts on the terminal.
+func EnsureSudo(run CmdRunner, stdout, stderr io.Writer) error {
+	if run([]string{"sudo", "-n", "true"}, io.Discard, io.Discard) == nil {
+		return nil
+	}
+	return run([]string{"sudo", "-v"}, stdout, stderr)
+}
+
 // DefaultRunner returns the production Runner.
 func DefaultRunner() Runner {
 	return func(args []string, stdout, stderr io.Writer) error {

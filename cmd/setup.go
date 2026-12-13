@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -450,6 +451,9 @@ Also installs fonts, points iTerm2/Terminal.app at them (macOS), renders any
 configured profiles, seeds ~/.zshrc_secret and ~/.zprofile_local from templates
 when absent, and saves the tool selection to ~/.config/tars/config.yaml.`,
 	RunE: func(cmd *cobra.Command, _ []string) error {
+		if _, err := exec.LookPath("sudo"); runtime.GOOS == "linux" && err == nil {
+			_ = apt.EnsureSudo(apt.DefaultCmdRunner(), cmd.OutOrStdout(), cmd.ErrOrStderr())
+		}
 		return runInit(cmd, func(r report.Reporter, ask tui.Asker) error {
 			s, err := NewSetup(r, ask, configPath())
 			if err != nil {
